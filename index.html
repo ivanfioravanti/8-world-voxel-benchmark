@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8-World Voxel Art Benchmark</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131823;
+      --panel-hover: #1a2130;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #eef2f9;
+      --muted: #93a0b8;
+      --accent: #63b3ed;
+      --green: #34d399;
+      --header-h: 68px;
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      height: var(--header-h);
+      flex-shrink: 0;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 14, 20, 0.92);
+      backdrop-filter: blur(12px);
+      z-index: 10;
+    }
+    .brand {
+      min-width: 0;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header h1 {
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .model-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #bae6fd;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 2px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .model-pill.visible {
+      display: inline-flex;
+    }
+    .model-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #38bdf8;
+    }
+    header p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover {
+      background: var(--panel-hover);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+    .btn.hidden {
+      display: none;
+    }
+
+    /* Fixed viewport layout — min-width: 0 & min-height: 0 prevent grid blowout so iframe stays dead-center */
+    main {
+      display: grid;
+      grid-template-columns: 296px minmax(0, 1fr);
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+    aside {
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      background: #0d1119;
+    }
+    .card {
+      padding: 12px 13px;
+      border-radius: 11px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      flex-shrink: 0;
+    }
+    .card:hover {
+      background: var(--panel-hover);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+    .card.active {
+      background: linear-gradient(135deg, rgba(99, 179, 237, 0.16), rgba(99, 179, 237, 0.05));
+      border-color: rgba(99, 179, 237, 0.55);
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .card-num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(99, 179, 237, 0.12);
+      padding: 1px 6px;
+      border-radius: 5px;
+      flex-shrink: 0;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tag {
+      font-size: 10px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 2px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .card-desc {
+      font-size: 11.5px;
+      line-height: 1.42;
+      color: var(--muted);
+    }
+    .card-stats {
+      margin-top: 7px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .mini-stat {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    /* Right viewport stage — strictly constrained to remaining viewport */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      background: #06080d;
+      position: relative;
+      overflow: hidden;
+    }
+    .stage-bar {
+      height: 42px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 0 18px;
+      background: rgba(19, 24, 35, 0.94);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      min-width: 0;
+    }
+    #stageTitle {
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .prompt-preview {
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1 1 auto;
+      text-align: right;
+    }
+    .frame-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #06080d;
+    }
+    iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #06080d;
+    }
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      background: radial-gradient(circle at center, #121a2b 0%, #06080d 72%);
+      z-index: 5;
+    }
+    .empty-state.visible {
+      display: flex;
+    }
+    .empty-box {
+      max-width: 520px;
+      padding: 28px 32px;
+      border-radius: 16px;
+      background: rgba(19, 24, 35, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .empty-box h2 {
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+    .empty-box p {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .empty-box code {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #93c5fd;
+      background: rgba(99, 179, 237, 0.12);
+      padding: 4px 10px;
+      border-radius: 7px;
+    }
+
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+      aside {
+        flex-direction: row;
+        overflow-x: auto;
+        overflow-y: hidden;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 10px;
+      }
+      .card {
+        min-width: 230px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-row">
+        <h1>8-World Voxel Art Benchmark</h1>
+        <span id="modelPill" class="model-pill"><span class="model-dot"></span><span id="modelName"></span></span>
+      </div>
+      <p id="headerSub">Fixed benchmark viewer — loads each generated single-file voxel scene automatically</p>
+    </div>
+    <div class="header-actions">
+      <a id="contactSheetBtn" class="btn hidden" href="./contact-sheet.png" target="_blank" rel="noopener">Contact Sheet</a>
+      <a id="showcaseBtn" class="btn hidden" href="./medieval-castle/showcase.mp4" target="_blank" rel="noopener">Watch MP4</a>
+      <a id="openPromptBtn" class="btn" href="./medieval-castle/prompt.md" target="_blank" rel="noopener">prompt.md</a>
+      <a id="openTabBtn" class="btn" href="./medieval-castle/index.html" target="_blank" rel="noopener">Full Screen ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <aside id="sceneList"></aside>
+    <section class="stage">
+      <div class="stage-bar">
+        <span id="stageTitle"></span>
+        <span id="promptPreview" class="prompt-preview"></span>
+      </div>
+      <div class="frame-wrap">
+        <iframe id="viewport" title="Voxel Scene Preview"></iframe>
+        <div id="emptyState" class="empty-state">
+          <div class="empty-box">
+            <h2 id="emptyTitle">Scene not generated yet</h2>
+            <p id="emptyDesc">Point your coding agent at <code>AGENTS.md</code> to generate all 8 voxel worlds, verify them in a browser, and render the contact sheet and showcase videos.</p>
+            <code id="emptyPath"></code>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SCENES = [
+      {
+        index: "01",
+        id: "medieval-castle",
+        title: "Medieval Castle",
+        tag: "Architecture",
+        desc: "Hillside fortress with moat, drawbridge, courtyard, banners, torches, and surrounding forest.",
+        prompt: "Design and create a very creative, elaborate, and detailed voxel art scene of a medieval castle perched on a scenic hillside with a moat, surrounding forest, and lively details like banners and torches. Make the scene impressive and varied and use colorful voxels. Use whatever libraries to get this done but make sure I can paste it all into a single HTML file."
+      },
+      {
+        index: "02",
+        id: "mediterranean-harbor",
+        title: "Mediterranean Harbor",
+        tag: "Color & Terrain",
+        desc: "Pastel cliffside houses, terracotta roofs, stone staircases, turquoise sea, sailboats, and lighthouse.",
+        prompt: "Design and create a very creative, elaborate, and detailed voxel art scene of a Mediterranean cliffside harbor town with colorful pastel houses, terracotta roofs, stone staircases, a turquoise sea, sailboats, and a lighthouse. Make the scene impressive and varied and use colorful voxels. Use whatever libraries to get this done but make sure I can paste it all into a single HTML file."
+      },
+      {
+        index: "03",
+        id: "floating-sky-island",
+        title: "Floating Sky Island",
+        tag: "True 3D",
+        desc: "Cloud-suspended island with cascading waterfalls, hanging roots, crystals, windmill, and steampunk airship.",
+        prompt: "Design and create a very creative, elaborate, and detailed voxel art scene of a floating sky island suspended among clouds with waterfalls pouring off the edge, hanging roots, ancient towers or windmills, lush trees, and a docked steampunk airship. Make the scene impressive and varied and use colorful voxels. Use whatever libraries to get this done but make sure I can paste it all into a single HTML file."
+      },
+      {
+        index: "04",
+        id: "pirate-cove",
+        title: "Pirate Cove",
+        tag: "Ship & Coast",
+        desc: "Hidden treasure sea cave, palm-lined sandy beach, wooden docks, clifftop fortress, and moored galleon.",
+        prompt: "Design and create a very creative, elaborate, and detailed voxel art scene of a tropical pirate cove with a hidden sea cave, palm-lined sandy beach, wooden docks, a clifftop fortress, and a detailed pirate galleon moored in turquoise waters. Make the scene impressive and varied and use colorful voxels. Use whatever libraries to get this done but make sure I can paste it all into a single HTML file."
+      },
+      {
+        index: "05",
+        id: "jungle-temple",
+        title: "Jungle Temple",
+        tag: "Ruins & Flora",
+        desc: "Overgrown stepped stone pyramid, tropical rainforest, waterfalls, glowing turquoise cenote, and torches.",
+        prompt: "Design and create a very creative, elaborate, and detailed voxel art scene of an overgrown ancient jungle temple and stepped stone pyramid surrounded by dense tropical foliage, waterfalls, a glowing turquoise cenote, hanging vines, and flickering torches. Make the scene impressive and varied and use colorful voxels. Use whatever libraries to get this done but make sure I can paste it all into a single HTML file."
+      },
+      {
+        index: "06",
+        id: "treehouse-village",
+        title: "Treehouse Village",
+        tag: "Organic",
+        desc: "Gnarled giant ancient trees, cozy huts, swaying rope bridges, hanging lanterns, glowing mushrooms, and stream.",
+        prompt: "Design and create a very creative, elaborate, and detailed voxel art scene of a giant treehouse village nestled in an enchanted forest, with gnarled ancient trees, cozy wooden huts, swaying rope bridges, hanging lanterns, glowing mushrooms, and a winding stream. Make the scene impressive and varied and use colorful voxels. Use whatever libraries to get this done but make sure I can paste it all into a single HTML file."
+      },
+      {
+        index: "07",
+        id: "cyberpunk-alley",
+        title: "Cyberpunk Alley",
+        tag: "Neon & Rain",
+        desc: "Stacked rainy neon alley, corner noodle shop, glowing signs, steam vents, wet streets, and hovercars.",
+        prompt: "Design and create a very creative, elaborate, and detailed voxel art scene of a rainy cyberpunk neon alley and street-side noodle shop, with stacked vertical architecture, glowing signs, tangled cables, steam vents, wet reflective streets, and hovering vehicles. Make the scene impressive and varied and use colorful voxels. Use whatever libraries to get this done but make sure I can paste it all into a single HTML file."
+      },
+      {
+        index: "08",
+        id: "alpine-village",
+        title: "Alpine Village",
+        tag: "Dusk & Motion",
+        desc: "Snowy mountain valley at dusk, glowing chalets, chimney smoke, frozen river, and stone viaduct train.",
+        prompt: "Design and create a very creative, elaborate, and detailed voxel art scene of a cozy snowy alpine village at dusk nestled in the mountains, with timber chalets, warm glowing windows, chimney smoke, snow-laden pine trees, a frozen river, and an arched stone bridge with a tiny train. Make the scene impressive and varied and use colorful voxels. Use whatever libraries to get this done but make sure I can paste it all into a single HTML file."
+      }
+    ];
+
+    const listEl = document.getElementById("sceneList");
+    const viewport = document.getElementById("viewport");
+    const stageTitle = document.getElementById("stageTitle");
+    const promptPreview = document.getElementById("promptPreview");
+    const openTabBtn = document.getElementById("openTabBtn");
+    const openPromptBtn = document.getElementById("openPromptBtn");
+    const showcaseBtn = document.getElementById("showcaseBtn");
+    const contactSheetBtn = document.getElementById("contactSheetBtn");
+    const emptyState = document.getElementById("emptyState");
+    const emptyTitle = document.getElementById("emptyTitle");
+    const emptyPath = document.getElementById("emptyPath");
+    const modelPill = document.getElementById("modelPill");
+    const modelName = document.getElementById("modelName");
+    const headerSub = document.getElementById("headerSub");
+
+    let statsById = {};
+
+    async function assetExists(url) {
+      if (location.protocol === "file:") return true;
+      try {
+        const res = await fetch(url, { method: "HEAD" });
+        return res.ok;
+      } catch {
+        return false;
+      }
+    }
+
+    async function selectScene(scene) {
+      document.querySelectorAll(".card").forEach(el => {
+        el.classList.toggle("active", el.dataset.id === scene.id);
+      });
+
+      const sceneUrl = `./${scene.id}/index.html`;
+      const videoUrl = `./${scene.id}/showcase.mp4`;
+      stageTitle.textContent = `${scene.index} · ${scene.title}`;
+      promptPreview.textContent = scene.prompt;
+      promptPreview.title = scene.prompt;
+      openTabBtn.href = sceneUrl;
+      openPromptBtn.href = `./${scene.id}/prompt.md`;
+      showcaseBtn.href = videoUrl;
+
+      const [hasScene, hasVideo] = await Promise.all([
+        assetExists(sceneUrl),
+        assetExists(videoUrl)
+      ]);
+      showcaseBtn.classList.toggle("hidden", !hasVideo);
+
+      if (hasScene) {
+        emptyState.classList.remove("visible");
+        viewport.src = sceneUrl;
+      } else {
+        viewport.src = "about:blank";
+        emptyTitle.textContent = `${scene.title} not generated yet`;
+        emptyPath.textContent = `Expected: ${scene.id}/index.html`;
+        emptyState.classList.add("visible");
+      }
+
+      if (history.replaceState) {
+        history.replaceState(null, "", `#${scene.id}`);
+      }
+    }
+
+    function renderCards() {
+      listEl.innerHTML = "";
+      SCENES.forEach(scene => {
+        const st = statsById[scene.id];
+        const card = document.createElement("div");
+        card.className = "card";
+        card.dataset.id = scene.id;
+
+        const statsHtml = st
+          ? `<div class="card-stats">
+               <span class="mini-stat">${st.rendered_voxels.toLocaleString()} voxels</span>
+               <span class="mini-stat">${(st.output_tokens / 1000).toFixed(1)}k tok</span>
+               <span class="mini-stat">${st.duration_label}</span>
+             </div>`
+          : "";
+
+        card.innerHTML = `
+          <div class="card-top">
+            <div class="card-title-wrap">
+              <span class="card-num">${scene.index}</span>
+              <span class="card-title">${scene.title}</span>
+            </div>
+            <span class="tag">${scene.tag}</span>
+          </div>
+          <div class="card-desc">${scene.desc}</div>
+          ${statsHtml}
+        `;
+        card.addEventListener("click", () => selectScene(scene));
+        listEl.appendChild(card);
+      });
+    }
+
+    async function init() {
+      // Load optional benchmark-stats.json generated by the agent run
+      if (location.protocol !== "file:") {
+        try {
+          const res = await fetch("./benchmark-stats.json");
+          if (res.ok) {
+            const data = await res.json();
+            if (data.model) {
+              modelName.textContent = data.model;
+              modelPill.classList.add("visible");
+            }
+            if (data.totals) {
+              headerSub.textContent = `${data.totals.rendered_voxels.toLocaleString()} voxels · ${(data.totals.output_tokens / 1000).toFixed(1)}k output tokens · ${data.totals.console_errors} console errors`;
+            }
+            if (Array.isArray(data.scenes)) {
+              data.scenes.forEach(s => { statsById[s.id] = s; });
+            }
+          }
+        } catch {}
+
+        if (await assetExists("./contact-sheet.png")) {
+          contactSheetBtn.classList.remove("hidden");
+        }
+      }
+
+      renderCards();
+      const hashId = location.hash.replace(/^#/, "");
+      const initial = SCENES.find(s => s.id === hashId) || SCENES[0];
+      selectScene(initial);
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+.DS_Store
+**/.DS_Store
+Thumbs.db
+
+# Generated benchmark outputs (kept untracked in the clean template repo;
+# use `git add -f` or remove these lines if committing a model run on a branch)
+*/index.html
+*/showcase.mp4
+contact-sheet.png
+highlight-reel.mp4
+teaser.mp4
+benchmark-stats.json
